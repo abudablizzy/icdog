@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICD-10 Collector</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --blue:#185FA5;--blue-light:#E6F1FB;--blue-mid:#B5D4F4;
+    --text:#1a1a1a;--text-muted:#666;--text-hint:#999;
+    --bg:#fff;--bg-surface:#f7f7f5;--bg-surface2:#f0efec;
+    --border:rgba(0,0,0,0.1);--border-strong:rgba(0,0,0,0.18);
+    --danger:#A32D2D;--danger-bg:#FCEBEB;
+    --success:#0F6E56;--success-bg:#E1F5EE;
+    --radius:8px;--radius-lg:12px;
+  }
+  @media(prefers-color-scheme:dark){
+    :root{
+      --text:#e8e8e4;--text-muted:#aaa;--text-hint:#666;
+      --bg:#1c1c1a;--bg-surface:#242422;--bg-surface2:#2c2c2a;
+      --border:rgba(255,255,255,0.1);--border-strong:rgba(255,255,255,0.18);
+      --blue:#4d9de0;--blue-light:#042C53;--blue-mid:#0C447C;
+      --danger:#f09595;--danger-bg:#501313;
+      --success:#5DCAA5;--success-bg:#04342C;
+    }
+  }
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg-surface);color:var(--text);font-size:14px;min-height:100vh}
+  
+  /* Layout */
+  .app{max-width:1100px;margin:0 auto;padding:1.5rem 1rem}
+  .top-bar{display:flex;align-items:center;gap:12px;margin-bottom:1.5rem}
+  .top-bar h1{font-size:20px;font-weight:500;color:var(--text)}
+  .badge{font-size:11px;background:var(--bg-surface2);border:0.5px solid var(--border-strong);border-radius:20px;padding:3px 10px;color:var(--text-muted)}
+  
+  /* Search */
+  .search-bar{display:flex;gap:8px;margin-bottom:1rem}
+  .search-bar input{flex:1;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--bg);color:var(--text);padding:0 12px;height:38px;font-size:14px;outline:none}
+  .search-bar input:focus{border-color:var(--blue)}
+  .search-bar input::placeholder{color:var(--text-hint)}
+  .btn{height:38px;padding:0 16px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--bg-surface2)}
+  .btn:active{transform:scale(0.98)}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .btn-primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .btn-primary:hover{opacity:.88;background:var(--blue)}
+  
+  /* Category pills */
+  .cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1rem}
+  .cat{height:30px;padding:0 12px;border-radius:20px;border:0.5px solid var(--border);background:var(--bg);color:var(--text-muted);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+  .cat:hover{border-color:var(--blue);color:var(--blue)}
+  .cat.active{background:var(--blue-light);border-color:var(--blue-mid);color:var(--blue)}
+  
+  /* Main grid */
+  .grid{display:grid;grid-template-columns:1fr 340px;gap:1rem;align-items:start}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  
+  /* Panels */
+  .panel{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+  .panel-head{padding:.75rem 1rem;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .panel-head span{font-size:12px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+  .panel-head .count{font-size:12px;background:var(--bg-surface);border:0.5px solid var(--border);border-radius:20px;padding:2px 8px;color:var(--text-muted)}
+  .panel-body{max-height:520px;overflow-y:auto}
+  
+  /* Result items */
+  .result-item{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border-bottom:0.5px solid var(--border);transition:background .1s}
+  .result-item:last-child{border-bottom:none}
+  .result-item:hover{background:var(--bg-surface)}
+  .result-item .code{font-size:12px;font-weight:500;color:var(--blue);min-width:68px;font-family:monospace;padding-top:2px;flex-shrink:0}
+  .result-item .info{flex:1}
+  .result-item .info .name{font-size:13px;color:var(--text);line-height:1.4}
+  .result-item .info .sub{font-size:11px;color:var(--text-muted);margin-top:2px}
+  .result-item .add-btn{width:28px;height:28px;border-radius:6px;border:0.5px solid var(--border);background:none;cursor:pointer;color:var(--text-muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .1s}
+  .result-item .add-btn:hover{background:var(--blue-light);border-color:var(--blue-mid);color:var(--blue)}
+  .result-item.already .add-btn{background:var(--success-bg);border-color:var(--success);color:var(--success);cursor:default}
+  
+  /* Group label */
+  .group-label{padding:6px 12px;font-size:11px;font-weight:500;color:var(--text-hint);background:var(--bg-surface);border-bottom:0.5px solid var(--border);text-transform:uppercase;letter-spacing:.05em}
+  
+  /* Collection items */
+  .coll-item{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border-bottom:0.5px solid var(--border)}
+  .coll-item:last-child{border-bottom:none}
+  .coll-item .code{font-size:12px;font-weight:500;color:var(--blue);min-width:68px;font-family:monospace;padding-top:2px;flex-shrink:0}
+  .coll-item .name{flex:1;font-size:13px;color:var(--text);line-height:1.4}
+  .coll-item .rm{width:24px;height:24px;border:none;background:none;color:var(--text-hint);cursor:pointer;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .coll-item .rm:hover{background:var(--danger-bg);color:var(--danger)}
+  
+  /* Footer */
+  .coll-footer{padding:.75rem 1rem;border-top:0.5px solid var(--border);display:flex;gap:6px;justify-content:flex-end}
+  
+  /* Empty */
+  .empty{padding:2.5rem 1rem;text-align:center;color:var(--text-hint)}
+  .empty svg{display:block;margin:0 auto 10px;opacity:.35}
+  .empty p{font-size:13px;line-height:1.6}
+  
+  /* Scrollbar */
+  .panel-body::-webkit-scrollbar{width:4px}
+  .panel-body::-webkit-scrollbar-track{background:transparent}
+  .panel-body::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-bar">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M21 12c0 4.97-4.03 9-9 9S3 16.97 3 12 7.03 3 12 3s9 4.03 9 9z"/></svg>
+    <h1>ICD-10 Collector</h1>
+    <span class="badge">ระบบรวบรวมรหัสวินิจฉัย</span>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="ค้นหาด้วยรหัส หรือชื่อโรค เช่น W26, S61, หมา, มีด, diabetes…" />
+    <button class="btn btn-primary" onclick="doSearch()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      ค้นหา
+    </button>
+  </div>
+
+  <div class="cats">
+    <button class="cat" onclick="filterCat('bite')">🐕 ถูกสัตว์กัด</button>
+    <button class="cat" onclick="filterCat('sharp')">🔪 ของมีคมบาด</button>
+    <button class="cat" onclick="filterCat('fracture')">🦴 กระดูกหัก</button>
+    <button class="cat" onclick="filterCat('cardio')">❤️ หัวใจ/หลอดเลือด</button>
+    <button class="cat" onclick="filterCat('resp')">🫁 ทางเดินหายใจ</button>
+    <button class="cat" onclick="filterCat('dm')">💉 เบาหวาน/เมตาบอลิก</button>
+    <button class="cat" onclick="filterCat('gi')">🫃 ระบบทางเดินอาหาร</button>
+    <button class="cat" onclick="filterCat('neuro')">🧠 ระบบประสาท</button>
+    <button class="cat" onclick="filterCat('infect')">🦠 โรคติดเชื้อ</button>
+    <button class="cat active" onclick="filterCat('all')">ทั้งหมด</button>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-head">
+        <span>ผลการค้นหา</span>
+        <span class="count" id="resultCount">—</span>
+      </div>
+      <div class="panel-body" id="resultList">
+        <div class="empty">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <p>พิมพ์รหัสหรือชื่อโรคเพื่อค้นหา<br>หรือเลือกหมวดหมู่ด้านบน</p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <span>รายการที่เลือก</span>
+          <span class="count" id="collCount">0</span>
+        </div>
+        <div class="panel-body" id="collList">
+          <div class="empty">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 12 2 2 4-4"/></svg>
+            <p>กด + จากผลค้นหา<br>เพื่อเพิ่มรหัสลงรายการ</p>
+          </div>
+        </div>
+        <div class="coll-footer">
+          <button class="btn" id="copyBtn" disabled onclick="copyAll()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            คัดลอก
+          </button>
+          <button class="btn" id="exportBtn" disabled onclick="exportTSV()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            ส่งออก
+          </button>
+          <button class="btn" id="clearBtn" disabled onclick="clearAll()" style="color:var(--danger)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            ล้าง
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DB = [
+  // ถูกสัตว์กัด/ข่วน
+  {code:"W53",desc:"Contact with rat / ถูกหนูกัด",cat:"bite"},
+  {code:"W54",desc:"Contact with dog / ถูกสุนัขกัดหรือข่วน",cat:"bite"},
+  {code:"W54.0",desc:"Dog bite / ถูกสุนัขกัด",cat:"bite"},
+  {code:"W55",desc:"Contact with other mammals / ถูกสัตว์เลี้ยงลูกด้วยนมอื่นกัด เช่น แมว ลิง",cat:"bite"},
+  {code:"W55.0",desc:"Cat bite or scratch / ถูกแมวกัดหรือข่วน",cat:"bite"},
+  {code:"W56",desc:"Contact with marine animal / ถูกสัตว์ทะเลกัด/ต่อย",cat:"bite"},
+  {code:"W57",desc:"Bitten or stung by nonvenomous insect / ถูกแมลงไม่มีพิษกัด/ต่อย",cat:"bite"},
+  {code:"W59",desc:"Contact with other reptiles / ถูกสัตว์เลื้อยคลานอื่นกัด",cat:"bite"},
+  {code:"X20",desc:"Contact with venomous snakes and lizards / ถูกงูหรือกิ้งก่ามีพิษกัด",cat:"bite"},
+  {code:"X21",desc:"Contact with venomous spiders / ถูกแมงมุมมีพิษกัด",cat:"bite"},
+  {code:"X22",desc:"Contact with scorpions / ถูกแมงป่องต่อย",cat:"bite"},
+  {code:"X23",desc:"Contact with hornets, wasps and bees / ถูกต่อ แตน ผึ้งต่อย",cat:"bite"},
+  {code:"S01.0",desc:"Open wound of scalp / บาดแผลเปิดที่หนังศีรษะ (จากสัตว์กัด)",cat:"bite"},
+  {code:"S11",desc:"Open wound of neck / บาดแผลเปิดที่คอ",cat:"bite"},
+  {code:"T14.1",desc:"Open wound of unspecified body region / บาดแผลเปิดไม่ระบุตำแหน่ง",cat:"bite"},
+  {code:"Z20.3",desc:"Contact with and exposure to rabies / สัมผัสโรคพิษสุนัขบ้า",cat:"bite"},
+  {code:"Z24.2",desc:"Need for prophylactic vaccination for rabies / ฉีดวัคซีนป้องกันพิษสุนัขบ้า",cat:"bite"},
+
+  // ของมีคมบาด
+  {code:"W25",desc:"Contact with sharp glass / ถูกแก้วมีคมบาด",cat:"sharp"},
+  {code:"W26",desc:"Contact with knife, sword or dagger / ถูกมีดหรือกริชบาด",cat:"sharp"},
+  {code:"W27",desc:"Contact with nonpowered hand tool / ถูกเครื่องมืองานช่างบาด เช่น กรรไกร",cat:"sharp"},
+  {code:"W28",desc:"Contact with powered lawn mower / ถูกเครื่องตัดหญ้าบาด",cat:"sharp"},
+  {code:"W29",desc:"Contact with other powered hand tools / ถูกเครื่องมือมีคมอื่นบาด",cat:"sharp"},
+  {code:"W45",desc:"Foreign body entering through skin / วัตถุแปลกปลอมทิ่มแทงผ่านผิวหนัง เช่น ตะปู",cat:"sharp"},
+  {code:"W46",desc:"Contact with hypodermic needle / ถูกเข็มฉีดยาทิ่ม",cat:"sharp"},
+  {code:"X78",desc:"Intentional self-harm by sharp object / ทำร้ายตัวเองด้วยของมีคม",cat:"sharp"},
+  {code:"X99",desc:"Assault by sharp object / ถูกทำร้ายด้วยของมีคม",cat:"sharp"},
+  {code:"Y28",desc:"Contact with sharp object, undetermined intent / ถูกของมีคม ไม่ทราบเจตนา",cat:"sharp"},
+  {code:"S01",desc:"Open wound of head / บาดแผลเปิดที่ศีรษะ",cat:"sharp"},
+  {code:"S21",desc:"Open wound of thorax / บาดแผลเปิดที่ทรวงอก",cat:"sharp"},
+  {code:"S31",desc:"Open wound of abdomen / บาดแผลเปิดที่ท้องและหลังส่วนล่าง",cat:"sharp"},
+  {code:"S41",desc:"Open wound of shoulder and upper arm / บาดแผลเปิดที่ไหล่และต้นแขน",cat:"sharp"},
+  {code:"S51",desc:"Open wound of forearm / บาดแผลเปิดที่แขนท่อนล่าง",cat:"sharp"},
+  {code:"S61",desc:"Open wound of wrist, hand and fingers / บาดแผลเปิดที่ข้อมือ มือ และนิ้วมือ",cat:"sharp"},
+  {code:"S61.0",desc:"Open wound of finger without nail damage / แผลเปิดที่นิ้วมือ",cat:"sharp"},
+  {code:"S61.2",desc:"Open wound of hand / แผลเปิดที่ฝ่ามือ",cat:"sharp"},
+  {code:"S71",desc:"Open wound of hip and thigh / บาดแผลเปิดที่สะโพกและต้นขา",cat:"sharp"},
+  {code:"S81",desc:"Open wound of knee and lower leg / บาดแผลเปิดที่เข่าและขาท่อนล่าง",cat:"sharp"},
+  {code:"S91",desc:"Open wound of ankle, foot and toes / บาดแผลเปิดที่ข้อเท้าและเท้า",cat:"sharp"},
+  {code:"S66",desc:"Injury of tendon at wrist/hand level / เอ็นและกล้ามเนื้อที่ข้อมือและมือบาดเจ็บ",cat:"sharp"},
+  {code:"T79.3",desc:"Post-traumatic wound infection / การติดเชื้อแผลหลังบาดเจ็บ",cat:"sharp"},
+
+  // กระดูกหัก
+  {code:"S02",desc:"Fracture of skull and facial bones / กะโหลกและกระดูกหน้าหัก",cat:"fracture"},
+  {code:"S12",desc:"Fracture of cervical vertebra / กระดูกคอหัก",cat:"fracture"},
+  {code:"S22",desc:"Fracture of rib, sternum and thoracic spine / กระดูกซี่โครงหัก",cat:"fracture"},
+  {code:"S32",desc:"Fracture of lumbar spine and pelvis / กระดูกเอวและอุ้งเชิงกรานหัก",cat:"fracture"},
+  {code:"S42",desc:"Fracture of shoulder and upper arm / กระดูกไหล่และต้นแขนหัก",cat:"fracture"},
+  {code:"S52",desc:"Fracture of forearm / กระดูกแขนท่อนล่างหัก",cat:"fracture"},
+  {code:"S62",desc:"Fracture at wrist and hand level / กระดูกข้อมือและมือหัก",cat:"fracture"},
+  {code:"S72",desc:"Fracture of femur / กระดูกต้นขาหัก",cat:"fracture"},
+  {code:"S82",desc:"Fracture of lower leg / กระดูกขาท่อนล่างหัก",cat:"fracture"},
+  {code:"S92",desc:"Fracture of foot / กระดูกเท้าหัก",cat:"fracture"},
+
+  // หัวใจ/หลอดเลือด
+  {code:"I10",desc:"Essential (primary) hypertension / ความดันโลหิตสูง",cat:"cardio"},
+  {code:"I20",desc:"Angina pectoris / โรคหลอดเลือดหัวใจตีบ",cat:"cardio"},
+  {code:"I21",desc:"Acute myocardial infarction / กล้ามเนื้อหัวใจตายเฉียบพลัน",cat:"cardio"},
+  {code:"I25",desc:"Chronic ischaemic heart disease / โรคหัวใจขาดเลือดเรื้อรัง",cat:"cardio"},
+  {code:"I48",desc:"Atrial fibrillation and flutter / หัวใจเต้นผิดจังหวะ",cat:"cardio"},
+  {code:"I50",desc:"Heart failure / หัวใจล้มเหลว",cat:"cardio"},
+  {code:"I63",desc:"Cerebral infarction / หลอดเลือดสมองอุดตัน",cat:"cardio"},
+  {code:"I64",desc:"Stroke, not specified / โรคหลอดเลือดสมอง",cat:"cardio"},
+  {code:"I69",desc:"Sequelae of cerebrovascular disease / ผลของโรคหลอดเลือดสมอง",cat:"cardio"},
+
+  // ทางเดินหายใจ
+  {code:"J00",desc:"Acute nasopharyngitis [common cold] / หวัด",cat:"resp"},
+  {code:"J01",desc:"Acute sinusitis / โพรงอากาศอักเสบ",cat:"resp"},
+  {code:"J02",desc:"Acute pharyngitis / คอหอยอักเสบ",cat:"resp"},
+  {code:"J03",desc:"Acute tonsillitis / ต่อมทอนซิลอักเสบ",cat:"resp"},
+  {code:"J06",desc:"Acute upper respiratory infections / ติดเชื้อทางเดินหายใจส่วนบน",cat:"resp"},
+  {code:"J10",desc:"Influenza, identified virus / ไข้หวัดใหญ่",cat:"resp"},
+  {code:"J18",desc:"Pneumonia, unspecified / ปอดอักเสบ",cat:"resp"},
+  {code:"J44",desc:"COPD / ถุงลมโป่งพอง",cat:"resp"},
+  {code:"J45",desc:"Asthma / โรคหืด",cat:"resp"},
+  {code:"A15",desc:"Respiratory tuberculosis / วัณโรคปอด",cat:"resp"},
+
+  // เบาหวาน/เมตาบอลิก
+  {code:"E10",desc:"Type 1 diabetes mellitus / เบาหวานชนิดที่ 1",cat:"dm"},
+  {code:"E11",desc:"Type 2 diabetes mellitus / เบาหวานชนิดที่ 2",cat:"dm"},
+  {code:"E14",desc:"Unspecified diabetes mellitus / เบาหวานไม่ระบุชนิด",cat:"dm"},
+  {code:"E66",desc:"Obesity / โรคอ้วน",cat:"dm"},
+  {code:"E78",desc:"Disorders of lipoprotein metabolism / ไขมันในเลือดผิดปกติ",cat:"dm"},
+  {code:"E11.5",desc:"Type 2 diabetes with peripheral circulatory complications",cat:"dm"},
+  {code:"E11.7",desc:"Type 2 diabetes with multiple complications",cat:"dm"},
+
+  // ทางเดินอาหาร
+  {code:"K21",desc:"Gastro-oesophageal reflux disease / กรดไหลย้อน",cat:"gi"},
+  {code:"K25",desc:"Gastric ulcer / แผลในกระเพาะอาหาร",cat:"gi"},
+  {code:"K29",desc:"Gastritis and duodenitis / กระเพาะอาหารอักเสบ",cat:"gi"},
+  {code:"K35",desc:"Acute appendicitis / ไส้ติ่งอักเสบ",cat:"gi"},
+  {code:"K40",desc:"Inguinal hernia / ไส้เลื่อน",cat:"gi"},
+  {code:"K80",desc:"Cholelithiasis / นิ่วในถุงน้ำดี",cat:"gi"},
+  {code:"A09",desc:"Diarrhoea and gastroenteritis / ท้องเสียและลำไส้อักเสบ",cat:"gi"},
+
+  // ระบบประสาท
+  {code:"G30",desc:"Alzheimer disease / โรคอัลไซเมอร์",cat:"neuro"},
+  {code:"G40",desc:"Epilepsy / โรคลมชัก",cat:"neuro"},
+  {code:"G43",desc:"Migraine / ไมเกรน",cat:"neuro"},
+  {code:"G45",desc:"Transient cerebral ischaemic attacks / TIA",cat:"neuro"},
+  {code:"F32",desc:"Depressive episode / ภาวะซึมเศร้า",cat:"neuro"},
+  {code:"F41",desc:"Other anxiety disorders / โรควิตกกังวล",cat:"neuro"},
+
+  // โรคติดเชื้อ
+  {code:"A90",desc:"Dengue fever / ไข้เดงกี",cat:"infect"},
+  {code:"A91",desc:"Dengue haemorrhagic fever / ไข้เลือดออกเดงกี",cat:"infect"},
+  {code:"A41",desc:"Other sepsis / ภาวะพิษเหตุโลหิต",cat:"infect"},
+  {code:"B24",desc:"Unspecified HIV disease / โรคเอดส์",cat:"infect"},
+  {code:"B15",desc:"Acute hepatitis A / ไวรัสตับอักเสบเอ",cat:"infect"},
+  {code:"B16",desc:"Acute hepatitis B / ไวรัสตับอักเสบบี",cat:"infect"},
+  {code:"R50",desc:"Fever of other and unknown origin / ไข้ไม่ทราบสาเหตุ",cat:"infect"},
+];
+
+let collection = [];
+let currentCat = 'all';
+
+function icon(path){
+  return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+}
+
+function doSearch(){
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  if(!q){renderResults(DB.filter(x=>currentCat==='all'||x.cat===currentCat));return;}
+  const found = DB.filter(x=>(currentCat==='all'||x.cat===currentCat)&&(x.code.toLowerCase().includes(q)||x.desc.toLowerCase().includes(q)));
+  renderResults(found);
+}
+
+function filterCat(cat){
+  currentCat = cat;
+  document.querySelectorAll('.cat').forEach(b=>{
+    b.classList.toggle('active', b.getAttribute('onclick')===`filterCat('${cat}')`);
+  });
+  document.getElementById('searchInput').value='';
+  renderResults(DB.filter(x=>cat==='all'||x.cat===cat));
+}
+
+const catLabel = {bite:'ถูกสัตว์กัด',sharp:'ของมีคมบาด',fracture:'กระดูกหัก',cardio:'หัวใจ/หลอดเลือด',resp:'ทางเดินหายใจ',dm:'เบาหวาน/เมตาบอลิก',gi:'ทางเดินอาหาร',neuro:'ระบบประสาท',infect:'โรคติดเชื้อ'};
+
+function renderResults(items){
+  const list = document.getElementById('resultList');
+  document.getElementById('resultCount').textContent = items.length + ' รายการ';
+  if(!items.length){
+    list.innerHTML='<div class="empty"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/></svg><p>ไม่พบรหัสที่ตรงกัน<br>ลองคำค้นหาอื่น</p></div>';
+    return;
+  }
+  // Group by cat if showing all
+  if(currentCat==='all' && !document.getElementById('searchInput').value.trim()){
+    const groups = {};
+    items.forEach(x=>{if(!groups[x.cat])groups[x.cat]=[];groups[x.cat].push(x);});
+    list.innerHTML = Object.entries(groups).map(([cat,rows])=>
+      `<div class="group-label">${catLabel[cat]||cat}</div>`+rows.map(x=>renderItem(x)).join('')
+    ).join('');
+  } else {
+    list.innerHTML = items.map(x=>renderItem(x)).join('');
+  }
+}
+
+function renderItem(x){
+  const has = collection.find(c=>c.code===x.code);
+  return `<div class="result-item${has?' already':''}">
+    <span class="code">${x.code}</span>
+    <div class="info"><div class="name">${x.desc}</div></div>
+    <button class="add-btn" onclick="addItem('${x.code}','${x.desc.replace(/'/g,"\\'")}')" title="เพิ่มลงรายการ" ${has?'disabled':''}>
+      ${has? icon('<polyline points="20 6 9 17 4 12"/>') : icon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>')}
+    </button>
+  </div>`;
+}
+
+function addItem(code, desc){
+  if(collection.find(x=>x.code===code)) return;
+  collection.push({code,desc});
+  renderCollection();
+  // refresh results to show checkmark
+  doSearch();
+}
+
+function removeItem(code){
+  collection = collection.filter(x=>x.code!==code);
+  renderCollection();
+  doSearch();
+}
+
+function renderCollection(){
+  const list = document.getElementById('collList');
+  document.getElementById('collCount').textContent = collection.length;
+  const has = collection.length>0;
+  ['copyBtn','exportBtn','clearBtn'].forEach(id=>document.getElementById(id).disabled=!has);
+  if(!has){
+    list.innerHTML='<div class="empty"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 12 2 2 4-4"/></svg><p>กด + จากผลค้นหา<br>เพื่อเพิ่มรหัสลงรายการ</p></div>';
+    return;
+  }
+  list.innerHTML = collection.map(x=>`
+    <div class="coll-item">
+      <span class="code">${x.code}</span>
+      <span class="name">${x.desc}</span>
+      <button class="rm" onclick="removeItem('${x.code}')" title="ลบออก">
+        ${icon('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>')}
+      </button>
+    </div>`).join('');
+}
+
+function copyAll(){
+  const text = collection.map(x=>`${x.code}\t${x.desc}`).join('\n');
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = document.getElementById('copyBtn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = icon('<polyline points="20 6 9 17 4 12"/>') + ' คัดลอกแล้ว!';
+    setTimeout(()=>btn.innerHTML=orig, 1800);
+  });
+}
+
+function exportTSV(){
+  const rows = ['รหัส ICD-10\tคำอธิบาย',...collection.map(x=>`${x.code}\t${x.desc}`)].join('\n');
+  const blob = new Blob(['\uFEFF'+rows],{type:'text/tab-separated-values;charset=utf-8'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='icd10.tsv'; a.click();
+}
+
+function clearAll(){
+  if(!confirm(`ล้างรายการทั้งหมด ${collection.length} รายการ?`)) return;
+  collection=[]; renderCollection(); doSearch();
+}
+
+document.getElementById('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+// Default: show bite on load
+filterCat('bite');
+</script>
+</body>
+</html>
